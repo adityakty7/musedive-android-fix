@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -31,8 +32,9 @@ class SetupShots {
         var action: SetupAction? = null
         compose.shoot("setup_disclosure") { SetupPage(Step.DISCLOSURE, initial) { action = it } }
         compose.onNodeWithText("Open settings").assertDoesNotExist()
-        compose.onNodeWithText("Not now").performClick()
-        assertEquals(SetupAction.DECLINE, action)
+        compose.onNodeWithText("Background Context Collector is disabled", substring = true).assertExists()
+        compose.onNodeWithText("Not now").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(SetupAction.DECLINE, action) }
     }
 
     @Test fun restoredStepStillNeedsConsent() {
@@ -63,8 +65,8 @@ class SetupShots {
         compose.shoot("setup_notifications") {
             SetupPage(Step.NOTIFICATIONS, initial.copy(agreed = true)) { action = it }
         }
-        compose.onNodeWithText("Open App info").performClick()
-        assertEquals(SetupAction.APP_INFO, action)
+        compose.onNodeWithText("Open App info").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(SetupAction.APP_INFO, action) }
     }
 
     @Test fun windowsPairingWalkthrough() {

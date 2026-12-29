@@ -3,6 +3,7 @@ package gg.neighbor.musedive.ui.home
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import gg.neighbor.musedive.AppStatus.Link
 import gg.neighbor.musedive.core.cue.TalkPhase
 import gg.neighbor.musedive.ui.HomePanel
@@ -28,12 +29,12 @@ class HomeShots {
         var hidden = false
         var stopped = false
         compose.shoot("home") { HomePanel(HomeModel.of(ready), null, {}, {}, { taps++ }, toggle = { hidden = true }, quit = { stopped = true }) }
-        compose.onNodeWithText("Talk").performClick()
-        assertEquals(1, taps)
-        compose.onNodeWithText("Put the avatar away").performClick()
-        assertEquals(true, hidden)
+        compose.onNodeWithText("Talk").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(1, taps) }
+        compose.onNodeWithText("Put the avatar away").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(true, hidden) }
         compose.onNodeWithText("Stop").performClick()
-        assertEquals(true, stopped)
+        compose.runOnIdle { assertEquals(true, stopped) }
     }
 
     @Test @Config(qualifiers = "+ja-night")

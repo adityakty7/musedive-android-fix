@@ -59,7 +59,7 @@
     <string name="step_welcome_title">MuseDive へようこそ</string>
     <string name="step_welcome_body">このスマホでやりたいことを、あなたの Muse に話しかけてみましょう。頼んだときに、Muse が画面を読み、タップや文字入力、アプリの起動を代わりに行います。</string>
     <string name="step_disclosure_title">MuseDive が読むもの、その理由</string>
-    <string name="step_disclosure_body">MuseDive は、あなたが Muse に頼んだことをこの電話で行うために、Android のユーザー補助（アクセシビリティ）サービスを使います。\n\n• 読むもの: 画面に出ている文字とその位置、Muse が見たいときのスクリーンショット、入力を頼まれた文字。\n\n• 理由: Muse があなたの頼みをこの電話で実行するため。\n\n• 送り先: インターネット経由で、Meta のサーバー上にあるあなた自身の Muse だけに、その指示に必要なときだけ。最新のスクリーンショット 1 枚は、次に撮るまで Muse のファイル（gadget-data/android-screen.jpg）に残ります。MuseDive 自身は何も保存せず、ほかの誰とも共有しません。パスワード欄は読みません。\n\n• この電話に残るもの: Muse がスクリーンショットのキーを押したときは、ふつうのスクリーンショットと同じく写真に保存されます。\n\n• 止め方: 「くわしく」や通知から一時停止、操作中の「止める」、または 設定 › ユーザー補助 で MuseDive をオフにします。</string>
+    <string name="step_disclosure_body">MuseDive は、頼まれた操作のために Android のユーザー補助サービスを使います。\n\n• 読むもの: 画面の文字と位置、要求されたスクリーンショット、入力を頼まれた文字。パスワード欄は伏せます。\n\n• 送り先: Bridge を利用する場合は HTTPS で自分の Cloudflare Worker を経由し、Meta のサーバー上の Muse に送ります。Muse に操作結果が残る場合があります。機密情報を含むアプリは事前に除外してください。\n\n• この版ではバックグラウンドの Context Collector は無効です。通知、アプリ利用状況、位置情報、メディア情報をバックグラウンド収集・送信しません。\n\n• 止め方: Bridge の停止ボタン、または設定 › ユーザー補助 で MuseDive をオフにします。</string>
     <string name="step_a11y_title">ユーザー補助で MuseDive をオンにする</string>
     <string name="step_a11y_body">「ユーザー補助」で「インストールされているアプリ」や「ダウンロードしたアプリ」を開きます。MuseDive を選び、「MuseDive を使用」をオンにします。Android の確認画面を読んでから、ここに戻ってください。</string>
     <string name="step_a11y_restricted">Google Play 以外から入れた場合は、入手元を信頼できるときだけ、アプリ情報の ⋮ から「制限付き設定を許可」を選びます。「ユーザー補助」に戻り、もう一度オンにしてください。</string>
