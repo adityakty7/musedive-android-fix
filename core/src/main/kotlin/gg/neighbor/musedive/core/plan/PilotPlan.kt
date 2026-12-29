@@ -3,7 +3,7 @@
 
 package gg.neighbor.musedive.core.plan
 
-import java.text.BreakIterator
+import java.util.regex.Pattern
 
 /** A short script for the phone: each step is carried out and checked on the screen before the next one starts. */
 data class PilotPlan(val steps: List<Step>) {
@@ -38,18 +38,15 @@ internal object PlanChars {
         else -> false
     }
 
+    // Java 17's BreakIterator can split half-width kana voicing marks and
+    // emoji sequences. The Unicode extended grapheme matcher works on Java 17+
+    // and Android API 26+, and preserves the Swift plan's character limits.
+    private val grapheme = Pattern.compile("\\X")
+
     fun graphemes(text: String): List<String> {
-        if (text.isEmpty()) return emptyList()
-        val it = BreakIterator.getCharacterInstance()
-        it.setText(text)
+        val matcher = grapheme.matcher(text)
         val out = mutableListOf<String>()
-        var start = it.first()
-        var end = it.next()
-        while (end != BreakIterator.DONE) {
-            out += text.substring(start, end)
-            start = end
-            end = it.next()
-        }
+        while (matcher.find()) out += matcher.group()
         return out
     }
 

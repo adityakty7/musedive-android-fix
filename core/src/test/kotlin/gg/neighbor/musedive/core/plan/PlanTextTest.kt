@@ -164,6 +164,20 @@ class PlanTextTest {
     }
 
     @Test
+    fun extendedGraphemesUseUserPerceivedCharacterLimits() {
+        // Each cluster is one character despite occupying multiple code points.
+        for (cluster in listOf("ｶﾞ", "a\u0301", "👨‍👩‍👧‍👦", "🇮🇳")) {
+            val label = cluster.repeat(40)
+            assertEquals(40, PlanChars.length(label))
+            expectSteps(planText("TAP $label"), Step.Tap(listOf(label)))
+            expectFailure(planText("TAP ${label + cluster}"), 2, Reason.LABEL_LENGTH)
+            val typed = cluster.repeat(200)
+            expectSteps(planText("TYPE $typed"), Step.Type(typed))
+            expectFailure(planText("TYPE ${typed + cluster}"), 2, Reason.NOT_TYPEABLE)
+        }
+    }
+
+    @Test
     fun renderRoundTrips() {
         val everyStep = PilotPlan(listOf(
             Step.Home, Step.Open(listOf("設定", "App Store")), Step.Tap(listOf("Ｂａｔｔｅｒｙ　１００％", "a  b", "1. Battery", "END")),
