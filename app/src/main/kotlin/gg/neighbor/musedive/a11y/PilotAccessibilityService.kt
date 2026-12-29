@@ -105,22 +105,21 @@ class PilotAccessibilityService : AccessibilityService() {
             for (i in 0 until node.childCount) collect(node.getChild(i))
         }
         collect(root)
-        fun nodeLabel(node: android.view.accessibility.AccessibilityNodeInfo): String =
-            listOfNotNull(node.text?.toString(), node.contentDescription?.toString())
-                .joinToString(" ").trim()
-        for (exact in listOf(true, false)) {
-            for (label in labels) {
-                for (node in nodes) {
-                    val text = nodeLabel(node)
-                    val hit = if (exact) text.equals(label, ignoreCase = true)
-                        else text.contains(label, ignoreCase = true)
-                    if (!hit) continue
-                    var target: android.view.accessibility.AccessibilityNodeInfo? = node
-                    while (target != null && !target.isClickable) target = target.parent
-                    if (target != null &&
-                        target.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
-                    ) return label
+        for (label in labels) {
+            for (node in nodes) {
+                if (!node.isVisibleToUser || !node.isEnabled || node.isEditable) continue
+                if (node.packageName?.toString() != gg.neighbor.musedive.bridge.WakeForeground.MUSE_PACKAGE) continue
+                val hit = listOf(node.contentDescription, node.text).any {
+                    it?.toString()?.trim()?.equals(label, ignoreCase = true) == true
                 }
+                if (!hit) continue
+                var target = node
+                var hops = 0
+                while (!target.isClickable && hops++ < 2) target = target.parent ?: break
+                if (target.isClickable && target.isVisibleToUser && target.isEnabled &&
+                    target.packageName == root.packageName &&
+                    target.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+                ) return label
             }
         }
         return null

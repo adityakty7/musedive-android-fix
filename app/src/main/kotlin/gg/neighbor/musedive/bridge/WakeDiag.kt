@@ -80,11 +80,11 @@ object WakeDiag {
     /** Last lines plus heartbeat age, for the Bridge screen. */
     fun summary(context: Context): String {
         val lines = runCatching { file(context).readLines() }.getOrDefault(emptyList())
-        if (lines.isEmpty()) return "تشخيص السمع: مفيش بيانات لسه."
+        if (lines.isEmpty()) return "No wake data yet."
         val last = lines.last()
         val ts = last.substringBefore(' ').toLongOrNull()
-        val age = if (ts != null) " (من ${(System.currentTimeMillis() - ts) / 1000} ثانية)" else ""
-        return "تشخيص السمع، آخر مرحلة$age:\n" + lines.takeLast(6).joinToString("\n") {
+        val age = if (ts != null) " (${(System.currentTimeMillis() - ts) / 1000} seconds ago)" else ""
+        return "Wake log$age:\n" + lines.takeLast(16).joinToString("\n") {
             it.substringAfter(' ')
         }
     }

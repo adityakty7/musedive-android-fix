@@ -48,9 +48,9 @@ class WakeWordService : Service() {
             PendingIntent.FLAG_IMMUTABLE)
         val notification: Notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("بيسمع: «يا لانا»")
-            .setContentText("قولها عشان تنده لانا. السمع على الموبايل بس، من غير نت.")
-            .addAction(Notification.Action.Builder(null, "إيقاف السمع", stop).build())
+            .setContentTitle("Listening for Ya Lana")
+            .setContentText("Wake detection runs on your phone.")
+            .addAction(Notification.Action.Builder(null, "Stop listening", stop).build())
             .setOngoing(true).build()
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
@@ -145,6 +145,7 @@ class WakeWordService : Service() {
             var restarts = 0
 
             fun resetBuffers() {
+                consecutiveHits = 0; maxScore = 0f
                 rawTail.fill(0f); melRing.clear(); embRing.clear()
             }
 
@@ -165,7 +166,7 @@ class WakeWordService : Service() {
                     lastForegroundCheck = now
                     museForeground = WakeForeground.museInForeground(this)
                 }
-                if (now - lastThresholdCheck >= 5000) {
+                if (now - lastThresholdCheck >= 1000) {
                     lastThresholdCheck = now
                     val t = readThreshold()
                     if (t != threshold) { threshold = t; WakeDiag.stage(this, "threshold=$threshold") }
@@ -265,13 +266,16 @@ class WakeWordService : Service() {
                             WakeDiag.stage(this, "first score=$score threshold=$threshold")
                         }
                         consecutiveHits = if (score >= threshold) consecutiveHits + 1 else 0
-                        if (consecutiveHits >= 2 || score >= 0.95f) {
+                        if (consecutiveHits >= 2 || score >= (if (threshold <= 0.35f) 0.90f else 0.95f)) {
                             consecutiveHits = 0
                             WakeDiag.stage(this, "KEYWORD detected: ya_lana score=$score threshold=$threshold")
                             resetBuffers()
                             yielding = true
                             cooldownUntil = SystemClock.elapsedRealtime() + COOLDOWN_MS
                             WakeDiag.stage(this, "cooldown ${COOLDOWN_MS}ms after trigger")
+                            // Hand off the microphone before launching the assistant.
+                            record!!.stop()
+                            listening = false
                             onWake()
                             continue
                         }
@@ -360,7 +364,7 @@ class WakeWordService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.notify(NOTIF_ID, Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("السمع وقف: خطأ")
+            .setContentTitle("Wake listener error")
             .setContentText(reason)
             .setOngoing(false).build())
         stopForeground(STOP_FOREGROUND_DETACH)
@@ -383,7 +387,7 @@ class WakeWordService : Service() {
     companion object {
         private const val CHANNEL = "wake-phrase"
         private const val NOTIF_ID = 4712
-        private const val COOLDOWN_MS = 20_000L
+        private const val COOLDOWN_MS = 3_000L
         private const val CHUNK = 1280 // 80 ms at 16 kHz
         const val DEFAULT_THRESHOLD = 0.5f
         const val ACTION_STOP = "gg.neighbor.musedive.WAKE_STOP"

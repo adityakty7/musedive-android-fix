@@ -2,7 +2,9 @@ name: build-apk
 on:
   workflow_dispatch:
   push:
-    branches: [privacy/single-phone-safe]
+    branches: [test/voice-privacy-104]
+permissions:
+  contents: read
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -15,17 +17,14 @@ jobs:
         run: node --test bridge-worker/privacy.test.mjs
       - name: Tests
         run: bash ./gradlew :core:test :app:testDebugUnitTest --stacktrace
-      - name: Decode signing keystore (if secret configured)
-        if: ${{ env.KEYSTORE_B64 != '' }}
-        env:
-          KEYSTORE_B64: ${{ secrets.MUSEDIVE_KEYSTORE_BASE64 }}
-        run: echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/musedive.keystore"
-      - name: Build APK
-        env:
-          MUSEDIVE_KEYSTORE: ${{ secrets.MUSEDIVE_KEYSTORE_BASE64 != '' && format('{0}/musedive.keystore', runner.temp) || '' }}
-          MUSEDIVE_KEYSTORE_PASSWORD: ${{ secrets.MUSEDIVE_KEYSTORE_PASSWORD }}
-          MUSEDIVE_KEY_ALIAS: ${{ secrets.MUSEDIVE_KEY_ALIAS }}
-          MUSEDIVE_KEY_PASSWORD: ${{ secrets.MUSEDIVE_KEY_PASSWORD }}
-        run: bash ./gradlew assembleDebug --stacktrace
+      - name: Build isolated test APK
+        run: bash ./gradlew :app:assembleDebug --stacktrace
+      - name: Verify APK
+        run: |
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/apksigner" verify --print-certs "$apk"
+          "$bt/aapt" dump badging "$apk" | grep -F "package: name='gg.neighbor.musedive.voicetest' versionCode='104'"
+          sha256sum "$apk"
       - uses: actions/upload-artifact@v4
         with: { name: musedive-apk, path: app/build/outputs/apk/debug/app-debug.apk }

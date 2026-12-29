@@ -22,12 +22,12 @@ class ContextPrivacyTest {
 
     @Test fun separateApplicationIdentityAndOriginalClassNamespace() {
         val app = RuntimeEnvironment.getApplication()
-        assertEquals("gg.neighbor.musedive.privacy", BuildConfig.APPLICATION_ID)
+        assertEquals("gg.neighbor.musedive.voicetest", BuildConfig.APPLICATION_ID)
         assertEquals(BuildConfig.APPLICATION_ID, app.packageName)
-        assertEquals("MuseDive Privacy", app.getString(R.string.app_name))
-        assertEquals("MuseDive Privacy", app.getString(R.string.a11y_label))
+        assertEquals("MuseDive Voice Test", app.getString(R.string.app_name))
+        assertEquals("MuseDive Voice Test", app.getString(R.string.a11y_label))
         val component = ComponentName(app, PilotAccessibilityService::class.java)
-        assertEquals("gg.neighbor.musedive.privacy", component.packageName)
+        assertEquals("gg.neighbor.musedive.voicetest", component.packageName)
         assertEquals("gg.neighbor.musedive.a11y.PilotAccessibilityService", component.className)
         assertEquals(component.className, app.packageManager.getServiceInfo(component, PackageManager.GET_META_DATA).name)
         val provider = app.packageManager.resolveContentProvider(BuildConfig.APPLICATION_ID + ".shizuku", 0)

@@ -21,9 +21,9 @@ class BridgeActivity : Activity() {
         }
         val state = TextView(this)
         fun show(stopped: Boolean = prefs.getBoolean("stopped", false)) {
-            val wake = if (prefs.getBoolean("wake_enabled", false)) "\nالسمع متفعّل." else "\nالسمع واقف."
+            val wake = if (prefs.getBoolean("wake_enabled", false)) "\nListening enabled." else "\nListening off."
             state.text = "Status: " + prefs.getString("status", "not configured") +
-                (if (stopped) "\nمتوقف: Muse مش هيقدر يتحكم. اضغط استئناف" else "") + wake +
+                (if (stopped) "\nPaused. Tap Resume to allow phone control." else "") + wake +
                 "\n" + WakeDiag.summary(this@BridgeActivity)
         }
         val save = Button(this).apply {
@@ -63,19 +63,19 @@ class BridgeActivity : Activity() {
                 show(stopped = action == BridgeReceiver.STOP) // the broadcast is handled later
             }
         }
-        val halt = control("إيقاف", BridgeReceiver.STOP)
+        val halt = control("Pause phone control", BridgeReceiver.STOP)
         val wakeOn = Button(this).apply {
-            text = "تشغيل السمع: يا لانا"
+            text = "Start listening: Ya Lana"
             setOnClickListener {
                 if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
                     android.content.pm.PackageManager.PERMISSION_GRANTED
                 ) {
                     requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 4714)
-                    state.text = "اسمح بالميكروفون الأول، وبعدين دوس تشغيل السمع تاني."
+                    state.text = "Grant microphone access and tap Start listening again."
                     return@setOnClickListener
                 }
                 if (prefs.getBoolean("stopped", false)) {
-                    state.text = "دوس استئناف الأول."
+                    state.text = "Tap Resume first."
                     return@setOnClickListener
                 }
                 WakeDiag.reset(this@BridgeActivity)
@@ -86,17 +86,17 @@ class BridgeActivity : Activity() {
                 runCatching {
                     ContextCompat.startForegroundService(
                         this@BridgeActivity, Intent(this@BridgeActivity, WakeWordService::class.java))
-                    state.text = "بيشغّل السمع… دوس Refresh بعد ثواني للتأكد."
-                }.onFailure { state.text = "السمع مشتغلش: ${it.javaClass.simpleName}: ${it.message}" }
+                    state.text = "Starting wake listener. Tap Refresh status in a few seconds."
+                }.onFailure { state.text = "Listener error: ${it.javaClass.simpleName}: ${it.message}" }
             }
         }
         // What the wake phrase does: open the app, open the assistant ready
         // for voice input, or open a voice call. Default: voice.
         val wakeAction = Button(this).apply {
-            fun label() = "لما أقول يا لانا: " + when (prefs.getString("wake_action", "voice")) {
-                "app" -> "افتح التطبيق"
-                "call" -> "افتح مكالمة صوتية"
-                else -> "افتح المساعد جاهز للكلام"
+            fun label() = "When I say Ya Lana: " + when (prefs.getString("wake_action", "voice")) {
+                "app" -> "Open Muse"
+                "call" -> "Start voice call"
+                else -> "Open assistant and try microphone"
             }
             text = label()
             setOnClickListener {
@@ -115,15 +115,17 @@ class BridgeActivity : Activity() {
             fun current() = runCatching {
                 java.io.File(filesDir, "wake-threshold.txt").readText().trim().toFloat()
             }.getOrDefault(0.5f)
-            fun label() = "حساسية السمع: " + when {
-                current() <= 0.35f -> "عالية (تلقط أسرع، فتح غلط أكتر)"
-                current() >= 0.65f -> "منخفضة (فتح غلط أقل)"
-                else -> "متوسطة"
+            fun label() = "Sensitivity: " + when {
+                current() < 0.25f -> "Extra high (more false triggers)"
+                current() <= 0.35f -> "High (more accidental activations)"
+                current() >= 0.65f -> "Low (fewer accidental activations)"
+                else -> "Medium"
             }
             text = label()
             setOnClickListener {
                 val next = when {
-                    current() <= 0.35f -> 0.5f
+                    current() < 0.25f -> 0.5f
+                    current() <= 0.35f -> 0.22f
                     current() >= 0.65f -> 0.3f
                     else -> 0.7f
                 }
@@ -132,23 +134,23 @@ class BridgeActivity : Activity() {
             }
         }
         val wakeOff = Button(this).apply {
-            text = "إيقاف السمع"
+            text = "Stop listening"
             setOnClickListener {
                 prefs.edit().putBoolean("wake_enabled", false).commit()
                 stopService(Intent(this@BridgeActivity, WakeWordService::class.java))
-                state.text = "السمع وقف."
+                state.text = "Listening stopped."
             }
         }
-        val resume = control("استئناف", BridgeReceiver.RESUME)
+        val resume = control("Resume", BridgeReceiver.RESUME)
         val diagnose = Button(this).apply {
-            text = "تشخيص السمع (نسخ تقرير)"
+            text = "Copy wake diagnostics"
             setOnClickListener {
                 Thread {
                     val report = WakeDiag.report(this@BridgeActivity)
                     runOnUiThread {
                         val cm = getSystemService(android.content.ClipboardManager::class.java)
                         cm.setPrimaryClip(android.content.ClipData.newPlainText("wake-diag", report))
-                        state.text = "اتنسخ تقرير التشخيص. الصقه في الشات.\n" +
+                        state.text = "Diagnostics copied. Review before sharing.\n" +
                             WakeDiag.summary(this@BridgeActivity)
                     }
                 }.start()

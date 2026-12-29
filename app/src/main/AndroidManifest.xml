@@ -129,7 +129,7 @@
              shortcuts resolve to MainActivity). Opened from inside the app. -->
         <activity
             android:name=".bridge.BridgeActivity"
-            android:label="MuseDive Privacy Bridge"
+            android:label="MuseDive Voice Test Bridge"
             android:exported="false" />
         <!-- Own process: a native wake-engine crash must never kill the app/Bridge screen. -->
         <service

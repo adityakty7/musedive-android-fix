@@ -42,16 +42,27 @@ class BridgeReceiver : BroadcastReceiver() {
             }
             val labels = if (action == "call") CALL_LABELS else VOICE_LABELS
             val handler = android.os.Handler(android.os.Looper.getMainLooper())
-            val delays = listOf(700L, 1400L, 2200L, 3200L)
+            val delays = listOf(250L, 500L, 850L, 1300L, 1900L, 2750L, 3900L, 5200L)
             delays.forEachIndexed { index, delay ->
                 handler.postDelayed({
+                    val prefs = context.getSharedPreferences("bridge", Context.MODE_PRIVATE)
+                    if (prefs.getBoolean("stopped", false) || !prefs.getBoolean("wake_enabled", false) ||
+                        prefs.getString("wake_action", "voice") != action) {
+                        handler.removeCallbacksAndMessages(null)
+                        return@postDelayed
+                    }
                     val service = PilotAccessibilityService.current
                     val tapped = service?.let { runCatching { it.tapMuseButton(labels) }.getOrNull() }
                     if (tapped != null) {
                         WakeDiag.stage(context, "wake $action: tapped '$tapped'")
                         handler.removeCallbacksAndMessages(null)
                     } else if (index == delays.lastIndex) {
-                        WakeDiag.stage(context, "wake $action: no button found; assistant left open")
+                        val reason = when {
+                            service == null -> "enable accessibility for MuseDive Voice Test"
+                            !WakeForeground.museInForeground(context) -> "Muse not detected in foreground"
+                            else -> "button unavailable; tap manually"
+                        }
+                        WakeDiag.stage(context, "wake $action: $reason")
                     }
                 }, delay)
             }
@@ -84,7 +95,8 @@ class BridgeReceiver : BroadcastReceiver() {
         // Muse UI labels, English and Arabic, most specific first.
         private val VOICE_LABELS = listOf(
             "Voice input", "Voice message", "إدخال صوتي", "رسالة صوتية",
-            "Talk", "تحدث", "Microphone", "ميكروفون",
+            "Mic", "Start voice input", "Start recording", "Record voice message", "Speak", "Dictate",
+            "माइक", "माइक्रोफ़ोन", "बोलें", "वॉइस इनपुट", "आवाज़ से लिखें", "Talk", "تحدث", "Microphone", "ميكروفون",
         )
         private val CALL_LABELS = listOf(
             "Start voice call", "Voice call", "مكالمة صوتية", "اتصال صوتي", "Call",
