@@ -1,5 +1,8 @@
 name: build-apk
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [privacy/single-phone-safe]
 jobs:
   apk:
     runs-on: ubuntu-latest
