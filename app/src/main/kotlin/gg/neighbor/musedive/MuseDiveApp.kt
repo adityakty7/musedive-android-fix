@@ -20,7 +20,7 @@ class MuseDiveApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Notifications.createChannels(this)
-        // Arm the hourly Context Collector tick (snapshots + batch upload).
+        // Cancel any previously scheduled hourly Context Collector work (disabled in this build).
         // Main process only: the isolated :wake process must not touch WorkManager.
         val process = if (android.os.Build.VERSION.SDK_INT >= 28) getProcessName() else packageName
         if (process == packageName) {

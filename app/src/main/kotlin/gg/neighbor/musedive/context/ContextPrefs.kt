@@ -5,12 +5,7 @@ package gg.neighbor.musedive.context
 
 import android.content.Context
 
-/**
- * Owner switches for the Context Collector. Privacy model (test15, after external review):
- * nothing collects or uploads until the owner gives an independent opt-in on the Context
- * screen, on top of the original disclosure agreement. Every source defaults OFF.
- * Collection and upload are separate switches; the global bridge Stop overrides both.
- */
+/** Context collection is disabled in this privacy build, including previously opted-in installations. */
 object ContextPrefs {
     const val NOTIFICATIONS = "src_notifications"
     const val USAGE = "src_usage"
@@ -22,12 +17,12 @@ object ContextPrefs {
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences("context", Context.MODE_PRIVATE)
 
-    /** Independent Context Collector consent; false until explicitly granted in ContextActivity. */
-    fun optedIn(context: Context): Boolean = prefs(context).getBoolean(OPT_IN, false)
+    /** This build cannot opt in to background collection. */
+    fun optedIn(context: Context): Boolean = false
 
     fun setOptedIn(context: Context, value: Boolean) {
-        prefs(context).edit().putBoolean(OPT_IN, value).apply()
-        if (!value) setAll(context, false)
+        prefs(context).edit().putBoolean(OPT_IN, false).apply()
+        setAll(context, false)
     }
 
     /** Original MuseDive disclosure agreement (settings/disclosure_agreed). */
@@ -36,23 +31,23 @@ object ContextPrefs {
             .getBoolean("disclosure_agreed", false)
 
     fun enabled(context: Context, source: String): Boolean =
-        prefs(context).getBoolean(source, false)
+        false
 
     fun setEnabled(context: Context, source: String, value: Boolean) {
-        prefs(context).edit().putBoolean(source, value).apply()
+        prefs(context).edit().putBoolean(source, false).apply()
     }
 
     fun setAll(context: Context, value: Boolean) {
         prefs(context).edit()
-            .putBoolean(NOTIFICATIONS, value).putBoolean(USAGE, value)
-            .putBoolean(FOREGROUND, value).putBoolean(STATE, value).apply()
+            .putBoolean(NOTIFICATIONS, false).putBoolean(USAGE, false)
+            .putBoolean(FOREGROUND, false).putBoolean(STATE, false).apply()
     }
 
-    /** Upload is separate from collection: stopping collection must not silently upload the queue. */
-    fun uploadEnabled(context: Context): Boolean = prefs(context).getBoolean(UPLOAD, true)
+    /** Previously queued data cannot be uploaded in this build. */
+    fun uploadEnabled(context: Context): Boolean = false
 
     fun setUploadEnabled(context: Context, value: Boolean) {
-        prefs(context).edit().putBoolean(UPLOAD, value).apply()
+        prefs(context).edit().putBoolean(UPLOAD, false).apply()
     }
 
     /** The owner's global Stop (bridge notification / Bridge screen) also stops collection. */

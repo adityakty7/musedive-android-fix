@@ -8,6 +8,8 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "ndk;27.2.12479018" > /dev/null || true
+      - name: Worker privacy tests
+        run: node --test bridge-worker/privacy.test.mjs
       - name: Tests
         run: bash ./gradlew :core:test :app:testDebugUnitTest --stacktrace
       - name: Decode signing keystore (if secret configured)

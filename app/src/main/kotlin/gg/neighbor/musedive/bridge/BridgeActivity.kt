@@ -154,17 +154,11 @@ class BridgeActivity : Activity() {
                 }.start()
             }
         }
-        val contextButton = Button(this).apply {
-            text = "مراقبة السياق (Context Collector)"
-            setOnClickListener {
-                startActivity(Intent(this@BridgeActivity, gg.neighbor.musedive.context.ContextActivity::class.java))
-            }
-        }
         setContentView(ScrollView(this).apply {
             addView(LinearLayout(this@BridgeActivity).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(48, 160, 48, 48)
-                listOf(url, key, save, refresh, halt, resume, wakeOn, wakeAction, wakeThreshold, wakeOff, diagnose, contextButton, state).forEach { addView(it) }
+                listOf(url, key, save, refresh, halt, resume, wakeOn, wakeAction, wakeThreshold, wakeOff, diagnose, state).forEach { addView(it) }
             })
         })
         // The listener does not survive a reboot or a process kill; opening this screen restores it.

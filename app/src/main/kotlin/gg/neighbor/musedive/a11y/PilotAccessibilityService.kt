@@ -50,7 +50,6 @@ class PilotAccessibilityService : AccessibilityService() {
         lastEventMs = SystemClock.uptimeMillis()
         if (current === this && event != null) {
             trackWakeForeground(event)
-            recordForeground(event)
         }
         if (current !== this || event == null || !PaymentStop.matches(event.eventType, event.packageName)) return
         // Preserve shouldRun so the owner can restart the link by re-enabling accessibility.
@@ -63,12 +62,12 @@ class PilotAccessibilityService : AccessibilityService() {
     private var lastWakeForegroundPkg: String? = null
 
     /**
-     * Wake service pause signal: the unthrottled foreground package, written
+     * Wake service pause signal: whether Muse is foreground, written
      * to a file the isolated :wake process can read. While Muse itself is in
      * the foreground the owner is talking to it, and the wake listener must
      * release the microphone instead of re-triggering on his own words
      * (test22: saying the name while dictating reopened Muse and killed the
-     * recording). Package name only; systemui is ignored so shade/keyboard
+     * recording). No unrelated package names are persisted; systemui is ignored so shade/keyboard
      * flicker does not flap the pause.
      */
     private fun trackWakeForeground(event: AccessibilityEvent) {
@@ -82,40 +81,11 @@ class PilotAccessibilityService : AccessibilityService() {
                 runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
             else -> return
         } ?: return
-        if (pkg == "com.android.systemui" || pkg == lastWakeForegroundPkg) return
-        lastWakeForegroundPkg = pkg
-        gg.neighbor.musedive.bridge.WakeForeground.write(this, pkg)
-    }
-
-    private var lastForegroundPkg: String? = null
-    private var lastForegroundTitle: String? = null
-    private var lastForegroundTs: Long = 0
-
-    /**
-     * Context Collector: foreground app on meaningful changes, throttled. Only the app label
-     * and package are taken — AccessibilityEvent.text is NOT a window title (it can carry
-     * screen content), so it is never read here. Blocked/sensitive apps are excluded in
-     * ContextCollector.record.
-     */
-    private fun recordForeground(event: AccessibilityEvent) {
-        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        val pkg = event.packageName?.toString() ?: return
-        if (pkg == packageName || pkg == "com.android.systemui") return
-        val title = runCatching {
-            packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
-        }.getOrNull()
-        val now = System.currentTimeMillis()
-        if (!gg.neighbor.musedive.context.ContextLogic.shouldRecordForeground(
-                lastForegroundPkg, lastForegroundTitle, lastForegroundTs, pkg, title, now,
-            )
-        ) return
-        lastForegroundPkg = pkg
-        lastForegroundTitle = title
-        lastForegroundTs = now
-        gg.neighbor.musedive.context.ContextCollector.record(
-            this, gg.neighbor.musedive.context.ContextPrefs.FOREGROUND, "foreground",
-            pkg = pkg, title = title, ts = now,
-        )
+        if (pkg == "com.android.systemui") return
+        val signal = pkg.takeIf { it == gg.neighbor.musedive.bridge.WakeForeground.MUSE_PACKAGE }.orEmpty()
+        if (signal == lastWakeForegroundPkg) return
+        lastWakeForegroundPkg = signal
+        gg.neighbor.musedive.bridge.WakeForeground.write(this, signal)
     }
 
     /**
