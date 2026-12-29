@@ -16,7 +16,13 @@ jobs:
       - name: Worker privacy tests
         run: node --test bridge-worker/privacy.test.mjs
       - name: Tests
-        run: bash ./gradlew :core:test :app:testDebugUnitTest --stacktrace
+        run: |
+          set -o pipefail
+          if ! bash ./gradlew :core:test :app:testDebugUnitTest --stacktrace 2>&1 | tee "$RUNNER_TEMP/tests.log"; then
+            grep -q '429.*Too Many Requests' "$RUNNER_TEMP/tests.log" || exit 1
+            sleep 45
+            bash ./gradlew :core:test :app:testDebugUnitTest --stacktrace
+          fi
       - name: Build isolated test APK
         run: bash ./gradlew :app:assembleDebug --stacktrace
       - name: Verify APK
@@ -27,4 +33,4 @@ jobs:
           "$bt/aapt" dump badging "$apk" | grep -F "package: name='gg.neighbor.musedive.voicetest' versionCode='104'"
           sha256sum "$apk"
       - uses: actions/upload-artifact@v4
-        with: { name: musedive-apk, path: app/build/outputs/apk/debug/app-debug.apk }
+        with: { name: musedive-apk, path: app/build/outputs/apk/debug/app-debug.apk, if-no-files-found: error }

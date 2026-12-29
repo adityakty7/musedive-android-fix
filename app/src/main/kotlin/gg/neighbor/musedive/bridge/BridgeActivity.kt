@@ -62,7 +62,7 @@ class BridgeActivity : Activity() {
                 prefs.edit().putString("url", url.text.toString()).commit()
                 SecureKeyStore.write(this@BridgeActivity, key.text.toString())
                 val service = PilotAccessibilityService.current
-                if (service == null) state.text = "Saved. Turn on MuseDive accessibility." else service.bridge?.start()
+                if (service == null) state.text = "Saved. Enable accessibility for MuseDive Voice Test." else service.bridge?.start()
             }
         }
         val refresh = Button(this).apply {

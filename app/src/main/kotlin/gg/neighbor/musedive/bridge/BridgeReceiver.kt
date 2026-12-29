@@ -23,6 +23,8 @@ class BridgeReceiver : BroadcastReceiver() {
             // no public intent that starts Muse listening or in a call, so
             // voice/call then tap the matching Muse button via accessibility
             // (best effort, logged in WakeDiag).
+            val settings = context.getSharedPreferences("bridge", Context.MODE_PRIVATE)
+            if (settings.getBoolean("stopped", false) || !settings.getBoolean("wake_enabled",false)) return
             val launcher: Context = PilotAccessibilityService.current ?: context
             val action = context.getSharedPreferences("bridge", Context.MODE_PRIVATE)
                 .getString("wake_action", "voice") ?: "voice"

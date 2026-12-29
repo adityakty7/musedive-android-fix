@@ -92,8 +92,7 @@ class PilotAccessibilityService : AccessibilityService() {
      * Best-effort tap on a Muse UI button by label, for the wake action:
      * ACTION_ASSIST opens Muse's assistant surface but does not guarantee it
      * is listening or in a call, and there is no public intent for either.
-     * Only acts while Muse is the active window; exact label matches win
-     * over substring matches. Returns the matched label, or null.
+     * Only acts while Muse is the active window; only exact labels are allowed. Returns the matched label, or null.
      */
     fun tapMuseButton(labels: List<String>): String? {
         val root = rootInActiveWindow ?: return null
@@ -108,8 +107,10 @@ class PilotAccessibilityService : AccessibilityService() {
         for (label in labels) {
             for (node in nodes) {
                 if (!node.isVisibleToUser || !node.isEnabled || node.isEditable) continue
+                // Ignore message content. Prefer accessibility names and labeled buttons.
+                val button = node.className?.toString()?.endsWith("Button") == true
                 if (node.packageName?.toString() != gg.neighbor.musedive.bridge.WakeForeground.MUSE_PACKAGE) continue
-                val hit = listOf(node.contentDescription, node.text).any {
+                val hit = listOf(node.contentDescription, if (button) node.text else null).any {
                     it?.toString()?.trim()?.equals(label, ignoreCase = true) == true
                 }
                 if (!hit) continue

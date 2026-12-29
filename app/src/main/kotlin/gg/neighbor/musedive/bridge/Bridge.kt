@@ -179,16 +179,16 @@ class Bridge(private val context: Context) {
 
     private fun notifyState() {
         val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "MuseDive Privacy Bridge", NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, "MuseDive Voice Test Bridge", NotificationManager.IMPORTANCE_LOW))
         val stopped = prefs.getBoolean("stopped", false)
         val intent = Intent(context, BridgeReceiver::class.java).setAction(if (stopped) BridgeReceiver.RESUME else BridgeReceiver.STOP)
         val tap = PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_musedive)
-            .setContentTitle(if (stopped) "MuseDive Privacy Bridge: stopped" else "MuseDive Privacy Bridge: Muse can control this phone")
+            .setContentTitle(if (stopped) "MuseDive Voice Test Bridge: stopped" else "MuseDive Voice Test Bridge: Muse can control this phone")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .addAction(Notification.Action.Builder(null, if (stopped) "استئناف" else "إيقاف", tap).build())
+            .addAction(Notification.Action.Builder(null, if (stopped) "Resume" else "Pause", tap).build())
             .build()
         manager.notify(NOTIFICATION_ID, notification)
     }
