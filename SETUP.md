@@ -85,6 +85,10 @@ Install the APK on your phone (allow "Install unknown apps" when asked).
 On Android 13+, sideloaded apps need **Settings → Apps → MuseDive → ⋮ →
 Allow restricted settings** before the accessibility service can be enabled.
 
+### Installing alongside the original without losing its data
+
+The privacy build is **MuseDive Privacy** (Android package `gg.neighbor.musedive.privacy`). It can coexist with the original `gg.neighbor.musedive` installation and has its own local preferences, Keystore, permissions, and app data. Install it without uninstalling the original. Stop the original Bridge and disable the original accessibility service before enabling the newly labelled **MuseDive Privacy** accessibility service, so the two apps cannot act concurrently or compete for the same Worker connection. Enter the existing Worker URL and PHONE_KEY directly into the new app; they are not copied automatically. This is not a migration or data deletion.
+
 ### Updating without losing settings
 
 Android installs an update only if it is signed with the same key as the installed app. **Do not uninstall to

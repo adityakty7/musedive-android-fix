@@ -8,7 +8,8 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "gg.neighbor.musedive"
+        // Separate Android identity: install alongside the original without changing its data.
+        applicationId = "gg.neighbor.musedive.privacy"
         // 26: notification channels, startForegroundService and continued gestures (DESIGN.md "SDK levels").
         minSdk = 26
         targetSdk = 36

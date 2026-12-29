@@ -119,7 +119,7 @@ class AccessibilityCommandsTest {
         val home = call("phone.home")
         assertTrue(home.toString(), home.ok())
         assertEquals("verified", home.payload().str("outcome"))
-        val open = call("phone.open", "name" to "MuseDive")
+        val open = call("phone.open", "name" to context.getString(R.string.app_name))
         assertTrue(open.toString(), open.ok())
         assertEquals(context.packageName, open.payload().str("package"))
     }

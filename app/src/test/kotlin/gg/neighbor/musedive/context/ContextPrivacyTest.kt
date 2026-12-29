@@ -1,6 +1,11 @@
 package gg.neighbor.musedive.context
 
 import android.content.Context
+import android.content.ComponentName
+import android.content.pm.PackageManager
+import gg.neighbor.musedive.BuildConfig
+import gg.neighbor.musedive.R
+import gg.neighbor.musedive.a11y.PilotAccessibilityService
 import java.io.File
 import gg.neighbor.musedive.bridge.WakeForeground
 import org.junit.Assert.assertEquals
@@ -14,6 +19,20 @@ import org.robolectric.RuntimeEnvironment
 @RunWith(RobolectricTestRunner::class)
 class ContextPrivacyTest {
     private val sources = listOf(ContextPrefs.NOTIFICATIONS, ContextPrefs.USAGE, ContextPrefs.FOREGROUND, ContextPrefs.STATE)
+
+    @Test fun separateApplicationIdentityAndOriginalClassNamespace() {
+        val app = RuntimeEnvironment.getApplication()
+        assertEquals("gg.neighbor.musedive.privacy", BuildConfig.APPLICATION_ID)
+        assertEquals(BuildConfig.APPLICATION_ID, app.packageName)
+        assertEquals("MuseDive Privacy", app.getString(R.string.app_name))
+        assertEquals("MuseDive Privacy", app.getString(R.string.a11y_label))
+        val component = ComponentName(app, PilotAccessibilityService::class.java)
+        assertEquals("gg.neighbor.musedive.privacy", component.packageName)
+        assertEquals("gg.neighbor.musedive.a11y.PilotAccessibilityService", component.className)
+        assertEquals(component.className, app.packageManager.getServiceInfo(component, PackageManager.GET_META_DATA).name)
+        val provider = app.packageManager.resolveContentProvider(BuildConfig.APPLICATION_ID + ".shizuku", 0)
+        assertEquals(BuildConfig.APPLICATION_ID, provider?.packageName)
+    }
 
     @Test fun wakeForegroundNeverPersistsOtherAppNames() {
         val app = RuntimeEnvironment.getApplication()

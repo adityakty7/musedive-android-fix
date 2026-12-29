@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">MuseDive</string>
-    <string name="a11y_label">MuseDive</string>
+    <string name="app_name">MuseDive Privacy</string>
+    <string name="a11y_label">MuseDive Privacy</string>
     <string name="a11y_summary">Lets your Muse use this phone when you ask</string>
     <string name="a11y_description">MuseDive lets your own Muse read the text on your screen and tap, swipe, type and open apps when you ask it to. Screen content is sent over the internet to your Muse, which runs on Meta\'s servers, only for the command that needs it. The latest screenshot stays in your Muse\'s files (gadget-data/android-screen.jpg) until the next one replaces it; MuseDive itself stores nothing. Password fields are never read. MuseDive is not an assistive tool for disabilities.</string>
-    <string name="tile_label">MUSE</string>
+    <string name="tile_label">MUSE Privacy</string>
 
     <string name="channel_link">Muse link</string>
     <string name="channel_talk">Talking and working</string>
@@ -61,7 +61,7 @@
     <string name="step_disclosure_title">What MuseDive reads, and why</string>
     <string name="step_disclosure_body">MuseDive uses Android\'s accessibility service to carry out the actions you ask it to perform.\n\n• Reads: on-screen text and positions, screenshots when requested, and the text you ask it to type. Password fields are masked.\n\n• Data travels over HTTPS through your Cloudflare Worker when using the Bridge, and to your Muse on Meta\'s servers. Muse may retain command results in its conversation; block sensitive apps before using it.\n\n• Background Context Collector is disabled in this build. Notifications, app usage, location and media are not collected or uploaded in the background.\n\n• Stop: use the Bridge Stop control or turn off MuseDive in Settings › Accessibility.</string>
     <string name="step_a11y_title">Turn on MuseDive in Accessibility</string>
-    <string name="step_a11y_body">Open Accessibility, then look under “Installed apps” or “Downloaded apps”. Tap MuseDive, turn on “Use MuseDive” and review the Android prompt. Return here to check the switch.</string>
+    <string name="step_a11y_body">Open Accessibility, then look under “Installed apps” or “Downloaded apps”. Tap MuseDive Privacy, turn on “Use MuseDive Privacy” and review the Android prompt. Return here to check the switch.</string>
     <string name="step_a11y_restricted">If you installed outside Google Play, open App info and tap ⋮ → Allow restricted settings. Only do this if you trust the installer. Return to Accessibility and try the switch again.</string>
     <string name="step_mic_title">Microphone</string>
     <string name="step_mic_body">Tap Allow and choose “While using the app”. MuseDive starts listening only when you press Talk.</string>

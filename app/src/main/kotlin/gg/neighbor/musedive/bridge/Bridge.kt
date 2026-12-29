@@ -31,10 +31,10 @@ class Bridge(private val context: Context) {
     private val dispatcher = PhoneDispatcher(
         phone = AccessibilityPhone(context),
         clock = AndroidClock,
-        // Always block our own screen so Muse cannot read or change the bridge key.
+        // Block this build and the original installation so Muse cannot read/change either bridge key.
         owner = {
             val p = app.prefs.policy.value
-            p.copy(paused = p.paused || !app.prefs.agreed.value || prefs.getBoolean("stopped", false), blockedPackages = p.blockedPackages + BuildConfig.APPLICATION_ID)
+            p.copy(paused = p.paused || !app.prefs.agreed.value || prefs.getBoolean("stopped", false), blockedPackages = p.blockedPackages + BuildConfig.APPLICATION_ID + LEGACY_APPLICATION_ID)
                 .hidingPanels(p.blockedPackages)
         },
     )
@@ -179,13 +179,13 @@ class Bridge(private val context: Context) {
 
     private fun notifyState() {
         val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "MuseDive Bridge", NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, "MuseDive Privacy Bridge", NotificationManager.IMPORTANCE_LOW))
         val stopped = prefs.getBoolean("stopped", false)
         val intent = Intent(context, BridgeReceiver::class.java).setAction(if (stopped) BridgeReceiver.RESUME else BridgeReceiver.STOP)
         val tap = PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_musedive)
-            .setContentTitle(if (stopped) "MuseDive Bridge: stopped" else "MuseDive Bridge: Muse can control this phone")
+            .setContentTitle(if (stopped) "MuseDive Privacy Bridge: stopped" else "MuseDive Privacy Bridge: Muse can control this phone")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .addAction(Notification.Action.Builder(null, if (stopped) "استئناف" else "إيقاف", tap).build())
@@ -205,6 +205,7 @@ class Bridge(private val context: Context) {
     private fun status(text: String) = prefs.edit().putString("status", text).apply()
 
     private companion object {
+        const val LEGACY_APPLICATION_ID = "gg.neighbor.musedive"
         const val CHANNEL = "bridge"
         val ACTIONS_WITH_IMAGE = setOf("phone.tap", "phone.swipe")
         const val NOTIFICATION_ID = 4711
