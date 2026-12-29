@@ -14,22 +14,10 @@ import android.media.MediaRecorder
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
-import ai.onnxruntime.OnnxTensor
-import ai.onnxruntime.OrtEnvironment
-import ai.onnxruntime.OrtSession
 import java.io.File
-import java.nio.FloatBuffer
 import kotlin.concurrent.thread
 
-/**
- * Hands-free wake phrase with a custom openWakeWord model trained for
- * «يا لانا» (assets/wake/ya_lana.onnx, trained by us on synthetic Arabic+
- * English voices). Pipeline, all on-device: melspectrogram.onnx ->
- * embedding_model.onnx (openWakeWord pretrained front-end, CC BY-NC-SA,
- * personal non-commercial use) -> ya_lana.onnx classifier, one score
- * every 80 ms. Audio never leaves the phone and is never recorded;
- * samples are fed to the models and discarded.
- */
+/** Local Hey Nova phrase matching. Stored features stay in noBackupFilesDir. */
 class WakeWordService : Service() {
     @Volatile private var running = false
     private var worker: Thread? = null
@@ -48,7 +36,7 @@ class WakeWordService : Service() {
             PendingIntent.FLAG_IMMUTABLE)
         val notification: Notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("Listening for Ya Lana")
+            .setContentTitle("Listening for Hey Nova")
             .setContentText("Wake detection runs on your phone.")
             .addAction(Notification.Action.Builder(null, "Stop listening", stop).build())
             .setOngoing(true).build()
@@ -73,7 +61,7 @@ class WakeWordService : Service() {
         }
         if (!running) {
             WakeDiag.stage(this, "starting worker thread")
-            running = true; worker = thread(name = "wake-oww") { listenLoop() }
+            running = true; worker = thread(name = "wake-nova") { listenLoop() }
         } else WakeDiag.stage(this, "already running")
         // Not sticky: a restart from the background gets no microphone on
         // Android 11+ and would show "listening" while hearing silence.
@@ -83,28 +71,14 @@ class WakeWordService : Service() {
     /** Threshold from a plain file (prefs are per-process cached; Bridge writes the file). */
     private fun readThreshold(): Float =
         runCatching { File(filesDir, "wake-threshold.txt").readText().trim().toFloat() }
-            .getOrDefault(DEFAULT_THRESHOLD).coerceIn(0.05f, 0.95f)
+            .getOrDefault(DEFAULT_THRESHOLD).coerceIn(0.36f, 0.75f)
 
     private fun listenLoop() {
-        WakeDiag.stage(this, "worker thread entered (openWakeWord)")
-        var env: OrtEnvironment? = null
-        var mel: OrtSession? = null
-        var emb: OrtSession? = null
-        var clf: OrtSession? = null
         var record: AudioRecord? = null
         try {
-            WakeDiag.stage(this, "loading ONNX models from assets/wake")
-            env = OrtEnvironment.getEnvironment()
-            val opts = OrtSession.SessionOptions().apply {
-                setIntraOpNumThreads(1); setInterOpNumThreads(1)
-            }
-            fun load(name: String): OrtSession =
-                env.createSession(assets.open("wake/$name").readBytes(), opts)
-            mel = load("melspectrogram.onnx")
-            emb = load("embedding_model.onnx")
-            clf = load("ya_lana.onnx")
+            val matcher = Nova.Matcher(Nova.load(File(noBackupFilesDir, "nova.dat")))
             var threshold = readThreshold()
-            WakeDiag.stage(this, "models loaded OK, threshold=$threshold")
+            WakeDiag.stage(this, "Nova templates loaded, threshold=$threshold")
 
             val minBuf = AudioRecord.getMinBufferSize(
                 16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -119,13 +93,6 @@ class WakeWordService : Service() {
             }
             val audio = getSystemService(AudioManager::class.java)
             val chunk = ShortArray(CHUNK) // 80 ms
-            // Raw tail for mel context: each chunk, mel runs on the last
-            // 1920 samples (640 context + 1280 new) and yields 8 new frames,
-            // exactly matching full-clip mel frames (verified offline).
-            val rawTail = FloatArray(1920)
-            // Mel frame ring (76 frames x 32) and embedding ring (16 x 96).
-            val melRing = ArrayDeque<FloatArray>()
-            val embRing = ArrayDeque<FloatArray>()
             var listening = false
             var yielding = false
             var cooldownUntil = 0L
@@ -140,13 +107,11 @@ class WakeWordService : Service() {
             var lastHeartbeat = 0L
             var iteration = 0L
             var scoreCount = 0L
-            var consecutiveHits = 0 // require 2 hits in a row (or one >=0.95): single-window spikes are usually noise
             var maxScore = 0f
             var restarts = 0
 
             fun resetBuffers() {
-                consecutiveHits = 0; maxScore = 0f
-                rawTail.fill(0f); melRing.clear(); embRing.clear()
+                maxScore = 0f; matcher.reset()
             }
 
             while (running) {
@@ -252,11 +217,8 @@ class WakeWordService : Service() {
                         filled += n
                     }
                     if (!firstReadDone) { firstReadDone = true; WakeDiag.stage(this, "first read n=$CHUNK") }
-                    // Shift raw tail, append chunk scaled to int16 range (mel model input).
-                    System.arraycopy(rawTail, CHUNK, rawTail, 0, rawTail.size - CHUNK)
-                    for (i in 0 until CHUNK) rawTail[rawTail.size - CHUNK + i] = chunk[i].toFloat()
-
-                    val score = scoreChunk(env!!, mel!!, emb!!, clf!!, rawTail, melRing, embRing)
+                    if (!running) break
+                    val score = matcher.feed(chunk)
                     if (score != null) {
                         restarts = 0
                         scoreCount++
@@ -265,10 +227,9 @@ class WakeWordService : Service() {
                             firstScoreDone = true
                             WakeDiag.stage(this, "first score=$score threshold=$threshold")
                         }
-                        consecutiveHits = if (score >= threshold) consecutiveHits + 1 else 0
-                        if (consecutiveHits >= 2 || score >= (if (threshold <= 0.35f) 0.90f else 0.95f)) {
-                            consecutiveHits = 0
-                            WakeDiag.stage(this, "KEYWORD detected: ya_lana score=$score threshold=$threshold")
+                        WakeDiag.stage(this, "Nova phrase score=$score threshold=$threshold")
+                        if (score >= threshold && running) {
+                            WakeDiag.stage(this, "KEYWORD detected: hey_nova score=$score threshold=$threshold")
                             resetBuffers()
                             yielding = true
                             cooldownUntil = SystemClock.elapsedRealtime() + COOLDOWN_MS
@@ -310,54 +271,9 @@ class WakeWordService : Service() {
             running = false
             runCatching { record?.stop() }
             record?.release()
-            runCatching { clf?.close() }; runCatching { emb?.close() }; runCatching { mel?.close() }
         }
     }
 
-    /** One 80 ms step; returns classifier score once 16 embeddings are buffered, else null. */
-    private fun scoreChunk(
-        env: OrtEnvironment, mel: OrtSession, emb: OrtSession, clf: OrtSession,
-        rawTail: FloatArray, melRing: ArrayDeque<FloatArray>, embRing: ArrayDeque<FloatArray>,
-    ): Float? {
-        // Mel: [1,1920] -> [1,1,9,32]; last 8 frames are the new ones.
-        OnnxTensor.createTensor(env, FloatBuffer.wrap(rawTail), longArrayOf(1, rawTail.size.toLong())).use { input ->
-            mel.run(mapOf("input" to input)).use { result ->
-                @Suppress("UNCHECKED_CAST")
-                val out = result[0].value as Array<Array<Array<FloatArray>>>
-                val frames = out[0][0] // [9][32]
-                for (f in frames.size - 8 until frames.size) {
-                    // openWakeWord normalisation: mel/10 + 2
-                    melRing.addLast(FloatArray(32) { frames[f][it] / 10f + 2f })
-                    if (melRing.size > 76) melRing.removeFirst()
-                }
-            }
-        }
-        if (melRing.size < 76) return null
-        // Embedding: [1,76,32,1] -> [1,1,1,96]
-        val embInput = FloatArray(76 * 32)
-        melRing.forEachIndexed { i, frame -> System.arraycopy(frame, 0, embInput, i * 32, 32) }
-        OnnxTensor.createTensor(env, FloatBuffer.wrap(embInput), longArrayOf(1, 76, 32, 1)).use { input ->
-            emb.run(mapOf("input_1" to input)).use { result ->
-                @Suppress("UNCHECKED_CAST")
-                val out = result[0].value as Array<Array<Array<FloatArray>>>
-                embRing.addLast(out[0][0][0].copyOf())
-                if (embRing.size > 16) embRing.removeFirst()
-            }
-        }
-        if (embRing.size < 16) return null
-        // Classifier: [1,16,96] -> [1,1]
-        val clfInput = FloatArray(16 * 96)
-        embRing.forEachIndexed { i, e -> System.arraycopy(e, 0, clfInput, i * 96, 96) }
-        OnnxTensor.createTensor(env, FloatBuffer.wrap(clfInput), longArrayOf(1, 16, 96)).use { input ->
-            clf.run(mapOf("input" to input)).use { result ->
-                @Suppress("UNCHECKED_CAST")
-                val out = result[0].value as Array<FloatArray>
-                return out[0][0]
-            }
-        }
-    }
-
-    /** Visible failure: persist status, update the ongoing notification, stop cleanly. */
     private fun fail(reason: String) {
         WakeDiag.stage(this, "fail(): $reason")
         running = false
@@ -389,7 +305,7 @@ class WakeWordService : Service() {
         private const val NOTIF_ID = 4712
         private const val COOLDOWN_MS = 3_000L
         private const val CHUNK = 1280 // 80 ms at 16 kHz
-        const val DEFAULT_THRESHOLD = 0.5f
+        const val DEFAULT_THRESHOLD = 0.54f
         const val ACTION_STOP = "gg.neighbor.musedive.WAKE_STOP"
     }
 }

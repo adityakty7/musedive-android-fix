@@ -10,6 +10,36 @@ import androidx.core.content.ContextCompat
 import gg.neighbor.musedive.a11y.PilotAccessibilityService
 
 class BridgeActivity : Activity() {
+    @Volatile private var capturing = false
+    override fun onPause() {
+        capturing = false
+        super.onPause()
+    }
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun example(prompt: TextView): List<FloatArray> {
+        val mono = android.media.AudioFormat.CHANNEL_IN_MONO
+        val pcm = android.media.AudioFormat.ENCODING_PCM_16BIT
+        val mic = android.media.AudioRecord(android.media.MediaRecorder.AudioSource.VOICE_RECOGNITION,
+            16000, mono, pcm, maxOf(16000, android.media.AudioRecord.getMinBufferSize(16000, mono, pcm)))
+        val buf = ShortArray(38400)
+        try {
+            check(capturing)
+            mic.startRecording()
+            runOnUiThread { prompt.text = "Say Hey Nova once now, then pause." }
+            var offset = 0
+            while (offset < buf.size && capturing) {
+                val n = mic.read(buf, offset, minOf(640, buf.size-offset))
+                check(n > 0) { "Microphone unavailable" }
+                offset += n
+            }
+            check(capturing) { "Training cancelled" }
+            return Nova.extract(buf)
+        } finally {
+            buf.fill(0)
+            mic.release()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences("bridge", Context.MODE_PRIVATE)
@@ -64,8 +94,63 @@ class BridgeActivity : Activity() {
             }
         }
         val halt = control("Pause phone control", BridgeReceiver.STOP)
+        val profile = java.io.File(noBackupFilesDir, "nova.dat")
+        val examples = mutableListOf<List<FloatArray>>()
+        val tip = TextView(this).apply {
+            text = if (profile.isFile) "Hey Nova is trained on this phone." else
+                "Train Hey Nova in a quiet room. Tap Train three times, saying it once per prompt. Only patterns are saved on this phone."
+        }
+        val forget = Button(this).apply {
+            text = "Forget voice samples"
+            setOnClickListener {
+                if (capturing) return@setOnClickListener
+                prefs.edit().putBoolean("wake_enabled", false).commit()
+                stopService(Intent(this@BridgeActivity, WakeWordService::class.java))
+                examples.clear()
+                tip.text = if (!profile.exists() || profile.delete()) "Samples cleared." else "Unable to erase profile."
+            }
+        }
+        val train = Button(this).apply {
+            text = "Train Hey Nova"
+            setOnClickListener {
+                if (prefs.getBoolean("wake_enabled", false)) {
+                    tip.text = "Tap Stop listening before training."
+                    return@setOnClickListener
+                }
+                if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
+                    android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 4714)
+                    tip.text = "After granting microphone access, tap Train again."
+                    return@setOnClickListener
+                }
+                isEnabled = false
+                capturing = true
+                tip.text = "Get ready…"
+                kotlin.concurrent.thread {
+                    val result = runCatching { example(tip) }
+                    runOnUiThread {
+                        isEnabled = true
+                        if (!capturing || isDestroyed) return@runOnUiThread
+                        capturing = false
+                        tip.text = result.mapCatching { sample ->
+                            require(examples.isEmpty() || examples.any { Nova.similarity(it,sample) >= .40 }) {
+                                "That sounded different. Tap Train and repeat Hey Nova."
+                            }
+                            if (examples.size == 2) {
+                                Nova.save(profile,examples + listOf(sample))
+                                examples.clear()
+                                "3/3 saved locally. Tap Start listening."
+                            } else {
+                                examples.add(sample)
+                                "${examples.size}/3 recorded. Tap Train again."
+                            }
+                        }.getOrElse { it.message ?: "Try training again." }
+                    }
+                }
+            }
+        }
         val wakeOn = Button(this).apply {
-            text = "Start listening: Ya Lana"
+            text = "Start listening: Hey Nova"
             setOnClickListener {
                 if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
                     android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -76,6 +161,10 @@ class BridgeActivity : Activity() {
                 }
                 if (prefs.getBoolean("stopped", false)) {
                     state.text = "Tap Resume first."
+                    return@setOnClickListener
+                }
+                if (capturing || !profile.isFile || examples.isNotEmpty()) {
+                    tip.text = "Complete three training samples first."
                     return@setOnClickListener
                 }
                 WakeDiag.reset(this@BridgeActivity)
@@ -93,7 +182,7 @@ class BridgeActivity : Activity() {
         // What the wake phrase does: open the app, open the assistant ready
         // for voice input, or open a voice call. Default: voice.
         val wakeAction = Button(this).apply {
-            fun label() = "When I say Ya Lana: " + when (prefs.getString("wake_action", "voice")) {
+            fun label() = "When I say Hey Nova: " + when (prefs.getString("wake_action", "voice")) {
                 "app" -> "Open Muse"
                 "call" -> "Start voice call"
                 else -> "Open assistant and try microphone"
@@ -114,20 +203,20 @@ class BridgeActivity : Activity() {
         val wakeThreshold = Button(this).apply {
             fun current() = runCatching {
                 java.io.File(filesDir, "wake-threshold.txt").readText().trim().toFloat()
-            }.getOrDefault(0.5f)
+            }.getOrDefault(0.54f)
             fun label() = "Sensitivity: " + when {
-                current() < 0.25f -> "Extra high (more false triggers)"
-                current() <= 0.35f -> "High (more accidental activations)"
-                current() >= 0.65f -> "Low (fewer accidental activations)"
+                current() < 0.40f -> "Extra high (more false triggers)"
+                current() <= 0.48f -> "High (more accidental activations)"
+                current() >= 0.63f -> "Low (fewer accidental activations)"
                 else -> "Medium"
             }
             text = label()
             setOnClickListener {
                 val next = when {
-                    current() < 0.25f -> 0.5f
-                    current() <= 0.35f -> 0.22f
-                    current() >= 0.65f -> 0.3f
-                    else -> 0.7f
+                    current() < 0.40f -> 0.54f
+                    current() <= 0.48f -> 0.37f
+                    current() >= 0.63f -> 0.45f
+                    else -> 0.65f
                 }
                 runCatching { java.io.File(filesDir, "wake-threshold.txt").writeText(next.toString()) }
                 text = label()
@@ -160,7 +249,7 @@ class BridgeActivity : Activity() {
             addView(LinearLayout(this@BridgeActivity).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(48, 160, 48, 48)
-                listOf(url, key, save, refresh, halt, resume, wakeOn, wakeAction, wakeThreshold, wakeOff, diagnose, state).forEach { addView(it) }
+                listOf(url, key, save, refresh, halt, resume, tip, train, wakeOn, wakeAction, wakeThreshold, wakeOff, forget, diagnose, state).forEach { addView(it) }
             })
         })
         // The listener does not survive a reboot or a process kill; opening this screen restores it.
